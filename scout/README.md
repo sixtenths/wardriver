@@ -1,6 +1,6 @@
 # Scout Lite firmware integration
 
-This is the Scout Lite firmware used alongside the [Wardriver Flipper app](../wardriver/). It adds passive 2.4 and 5 GHz Wi-Fi surveying, works with the upstream BLE and GPS collectors, reports save progress to the Flipper, and can upload completed surveys directly to SignalMap.
+This is the Scout Lite firmware used alongside the [Wardriver Flipper app](../wardriver/). It adds passive 2.4 and 5 GHz Wi-Fi surveying, works with the upstream BLE and GPS collectors, reports save progress to the Flipper, and can upload completed surveys over Wi-Fi directly to the [map at cum.dev/map](https://cum.dev/map/) after you configure a contributor key.
 
 If the Scout briefly resets when the Flipper changes power sources, the Flipper app can reconnect and resume surveying. A restarted Scout opens a fresh survey file and its on-screen counts start over. Preserve both files if you want both segments. The upload worker gives the Flipper time to reconnect before using the Scout's radio.
 
@@ -50,7 +50,7 @@ c++ -std=c++17 -Wall -Wextra -Werror -Iesp32_marauder \
 ## Configure uploads to SignalMap
 
 1. Request an upload token from the [SignalMap administrator](https://cum.dev/map/). Ask for a token registered to your own contributor name. SignalMap assigns attribution from the token.
-2. In your build checkout, copy `esp32_marauder/SignalMapEndpoint.example.h` to `esp32_marauder/SignalMapEndpoint.config.h`. Set `SIGNALMAP_UPLOAD_TOKEN` to your device's token and rebuild. The example already has the cum.dev HTTPS address and public ISRG Root X1 certificate. For a different SignalMap server, set its HTTPS URL and the matching root certificate.
+2. In your build checkout, copy `esp32_marauder/SignalMapEndpoint.example.h` to `esp32_marauder/SignalMapEndpoint.config.h`. Set `SIGNALMAP_UPLOAD_TOKEN` to your device's token and rebuild. The example is set to the HTTPS upload endpoint at `https://cum.dev/map/api/scout/upload` and includes the public ISRG Root X1 certificate. For a different SignalMap server, set its HTTPS URL and the matching root certificate.
 3. On the Flipper, open Wardriver, go to **Upload**, and use **Set WiFi** to save a Wi-Fi profile the Scout can use. Stop the survey from the dashboard to save it. The Scout uploads while idle when it can join Wi-Fi.
 
 A build without a configured token keeps automatic upload disabled. Keep the completed config and the image you build with it private. The token is compiled into the firmware and can be read from the image. It can be revoked independently if the device changes hands.

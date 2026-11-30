@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Install Wardriver survey firmware on the PINGEQUA Scout Lite and download the Flipper Zero app.">
+  <meta name="description" content="Install Wardriver Scout Lite firmware, download the Flipper Zero app, and set up survey uploads to cum.dev.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
   <title>Wardriver · Scout Lite installer</title>
   <link rel="stylesheet" href="./installer.css">
@@ -38,11 +38,11 @@
         <legend>Firmware</legend>
         <label class="option">
           <input type="radio" name="firmware" value="public" checked>
-          <span><strong>Wardriver survey firmware</strong><small>Saves Wi-Fi and Bluetooth surveys with GPS to the Scout’s microSD card.</small></span>
+          <span><strong>Wardriver survey firmware</strong><small>Saves Wi-Fi and Bluetooth surveys with GPS to the Scout’s microSD card. Automatic uploads are off in this build.</small></span>
         </label>
         <label class="option">
           <input type="radio" name="firmware" value="local">
-          <span><strong>Use my own build</strong><small>Choose the Scout app image you built with your upload key. The file stays on this computer.</small></span>
+          <span><strong>Use my own build</strong><small>Choose a Scout build with your contributor key to upload surveys to cum.dev over Wi-Fi. The firmware file stays on this computer.</small></span>
         </label>
         <div id="local-file" class="file" hidden>
           <label for="image">Scout app image (.bin)</label>
@@ -65,7 +65,7 @@
         </details>
       </div>
 
-      <p class="footnote">This installer leaves the microSD card and saved Wi-Fi settings alone. For automatic SignalMap uploads, use the build option with your own contributor key. <a href="https://github.com/sixtenths/wardriver/tree/main/scout">Build and upload guide</a></p>
+      <p class="footnote">This installer leaves the microSD card and saved Wi-Fi settings alone. Configured Scouts send completed surveys directly to the <a href="https://cum.dev/map/">public map at cum.dev/map</a>. <a href="https://github.com/sixtenths/wardriver/tree/main/scout#configure-uploads-to-signalmap">Set up uploads</a>.</p>
     </section>
 
     <section class="panel flipper">
