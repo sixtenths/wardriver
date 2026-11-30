@@ -55,13 +55,13 @@ c++ -std=c++17 -Wall -Wextra -Werror -Iesp32_marauder \
 
 ## Upload under your own name
 
-1. Reserve a name and create a key on [cum.dev](https://cum.dev/map/register) or the [GitHub installer](https://sixtenths.github.io/wardriver/#join). Save the key somewhere private.
+1. Have your existing Scout upload key ready. Keep it private.
 2. In the installer, choose **Use a contributor key** and paste it. If you created the key in the installer, select **Use key in installer**. The page prepares the firmware on your computer and writes it directly to the Scout over USB.
 3. Open **Wardriver → Upload → Set WiFi** to connect. The map credits surveys to the name bound to your upload key.
 
 ## Configure uploads to SignalMap
 
-1. [Reserve your contributor name and create an upload key](https://cum.dev/map/register). The server assigns attribution using this key.
+1. Use your existing Scout upload key. The server assigns attribution from that credential.
 2. In your build checkout, copy `esp32_marauder/SignalMapEndpoint.example.h` to `esp32_marauder/SignalMapEndpoint.config.h`. Set `SIGNALMAP_UPLOAD_TOKEN` to your device's token and rebuild. The example is set to the HTTPS upload endpoint at `https://cum.dev/map/api/scout/upload` and includes the public ISRG Root X1 certificate. For a different SignalMap server, set its HTTPS URL and the matching root certificate.
 3. On the Flipper, open Wardriver, go to **Upload**, and use **Set WiFi** to save a Wi-Fi profile the Scout can use. Stop the survey from the dashboard to save it. The Scout uploads while idle when it can join Wi-Fi.
 
