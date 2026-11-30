@@ -2,3 +2,4 @@
 *.patch text eol=lf whitespace=-blank-at-eol
 wardriver/tools/host_test/fixtures/*.bin binary
 wardriver/tools/host_test/fixtures/*.txt -text whitespace=cr-at-eol,-blank-at-eol
+docs/firmware/*.bin binary

@@ -6,3 +6,6 @@
 *.bin
 !wardriver/tools/host_test/fixtures/*.bin
 *.zip
+
+# Verified Scout release images used by the browser installer
+!docs/firmware/scout-lite-c5-*.bin

@@ -1,0 +1,262 @@
+diff --git a/esp32_marauder/configs.h b/esp32_marauder/configs.h
+--- a/esp32_marauder/configs.h
++++ b/esp32_marauder/configs.h
+@@ -3344,0 +3345,5 @@
++
++// The browser release exposes only Wardriver survey functions.
++#if defined(MARAUDER_C5)
++  #define SIGNALMAP_SCOUT_SURVEY_ONLY
++#endif
+diff --git a/esp32_marauder/CommandLine.cpp b/esp32_marauder/CommandLine.cpp
+--- a/esp32_marauder/CommandLine.cpp
++++ b/esp32_marauder/CommandLine.cpp
+@@ -3,0 +4,3 @@
++#ifdef SIGNALMAP_SCOUT_SURVEY_ONLY
++#include "SignalMapEndpoint.h"
++#endif
+@@ -266,0 +270,102 @@
++#ifdef SIGNALMAP_SCOUT_SURVEY_ONLY
++  if (input.isEmpty()) return;
++  LinkedList<String> args = this->parseCommand(input, " ");
++  if (!args.size()) return;
++  const String command = args.get(0);
++  const uint8_t mode = wifi_scan_obj.currentScanMode;
++  if (mode == WIFI_SCAN_GPS_NMEA && command != STOPSCAN_CMD) return;
++
++  const bool idle = mode == WIFI_SCAN_OFF || mode == WIFI_CONNECTED;
++  const int passwordArg = this->argSearch(&args, "-p");
++  const int apArg = this->argSearch(&args, "-a");
++  if (mode != WIFI_SCAN_GPS_NMEA) {
++    if (command == JOIN_CMD && passwordArg >= 0) {
++      const String index = apArg >= 0 && apArg + 1 < args.size() ? args.get(apArg + 1) : String();
++      if (index.length() && index.length() <= 4 &&
++          strspn(index.c_str(), "0123456789") == index.length())
++        Serial.println("#join -a " + index + " -p ***");
++      else
++        Serial.println(F("#join -p ***"));
++    } else {
++      Serial.println("#" + input);
++    }
++  }
++
++  if (command == HELP_CMD) {
++    Serial.println(F("Scout Lite survey commands: wardrive, wardrivepoi, stopscan, gpsdata, nmea, info"));
++    Serial.println(F("Wi-Fi and logs: sigroam, join, list -a, ls /, channel, upload"));
++  } else if (command == SIGROAM_CMD) {
++    sigroamRunCommand(args);
++  } else if (command == STOPSCAN_CMD) {
++    wifi_scan_obj.StartScan(WIFI_SCAN_OFF);
++    if (mode == WIFI_SCAN_GPS_NMEA)
++      Serial.println(F("END OF NMEA STREAM"));
++    else if (mode == WIFI_SCAN_GPS_DATA)
++      Serial.println(F("Stopping GPS data updates"));
++    else
++      Serial.println(F("Stopping WiFi tran/recv"));
++  } else if (command == GPS_DATA_CMD || command == NMEA_CMD) {
++    if (idle && gps_obj.getGpsModuleStatus()) {
++      if (command == GPS_DATA_CMD)
++        Serial.println(F("Getting GPS Data. Stop with stopscan"));
++      wifi_scan_obj.StartScan(command == GPS_DATA_CMD ? WIFI_SCAN_GPS_DATA : WIFI_SCAN_GPS_NMEA, TFT_CYAN);
++    }
++  } else if (command == WARDRIVE_CMD) {
++    if (idle) {
++      gps_obj.main();
++      if (gps_obj.getGpsModuleStatus()) {
++        wifi_scan_obj.save_serial = this->argSearch(&args, "-serial") >= 0;
++        this->startScanFromCLI(WIFI_SCAN_WAR_DRIVE, TFT_GREEN, "Wardrive");
++      }
++    }
++  } else if (command == WARDRIVEPOI_CMD) {
++    if (mode == WIFI_SCAN_WAR_DRIVE) {
++      String label;
++      for (int i = 1; i < args.size(); i++) {
++        if (!label.isEmpty()) label += ' ';
++        label += args.get(i);
++      }
++      wifi_scan_obj.tagPOI(label.isEmpty() ? nullptr : label.c_str());
++    }
++  } else if (command == INFO_CMD && idle) {
++    wifi_scan_obj.RunInfo();
++  } else if (command == LS_CMD && args.size() == 2 && args.get(1) == "/") {
++    sd_obj.listDir("/");
++  } else if (command == CH_CMD && args.size() == 1) {
++    Serial.println(wifi_scan_obj.set_channel);
++  } else if (command == LIST_AP_CMD && args.size() == 2 && args.get(1) == "-a") {
++    for (int i = 0; i < access_points->size(); i++) {
++      const AccessPoint ap = access_points->get(i);
++      Serial.println("[" + (String)i + "][CH:" + (String)ap.channel + "] " + ap.essid + " " + (String)ap.rssi);
++    }
++    this->showCounts(0);
++  } else if (command == JOIN_CMD && idle) {
++    if (apArg >= 0 && apArg + 1 < args.size() && passwordArg >= 0 && passwordArg + 1 < args.size()) {
++      const String index = args.get(apArg + 1);
++      const int ap = index.toInt();
++      if (index.isEmpty() || index.length() > 4 || strspn(index.c_str(), "0123456789") != index.length() ||
++          !this->inRange(access_points->size(), ap)) {
++        Serial.println(F("Invalid access point index"));
++        return;
++      }
++      const AccessPoint accessPoint = access_points->get(ap);
++      Serial.println("Using SSID: " + accessPoint.essid);
++      wifi_scan_obj.joinWiFi(accessPoint.essid, args.get(passwordArg + 1), false);
++    } else if (this->argSearch(&args, "-s") >= 0) {
++      if (settings_obj.getSavedWifiCount())
++        wifi_scan_obj.joinSavedWiFi(false);
++      else
++        Serial.println(F("There are no saved WiFi credentials"));
++    } else {
++      Serial.println(F("You did not provide the proper args"));
++    }
++  } else if (command == UPLOAD_CMD) {
++    signalmapSyncRequest();
++    if (signalmapEndpoint::configured)
++      Serial.println(F("Upload queued"));
++    else
++      Serial.println(F("Upload disabled: configure a device token in your firmware build"));
++  } else {
++    Serial.println(F("Command unavailable in survey firmware"));
++  }
++#else
+@@ -2188,0 +2294 @@
++#endif
+diff --git a/esp32_marauder/WiFiScan.cpp b/esp32_marauder/WiFiScan.cpp
+--- a/esp32_marauder/WiFiScan.cpp
++++ b/esp32_marauder/WiFiScan.cpp
+@@ -1916,0 +1917 @@
++#ifndef SIGNALMAP_SCOUT_SURVEY_ONLY
+@@ -1920,0 +1922 @@
++#endif
+@@ -2000,0 +2003 @@
++      #ifndef SIGNALMAP_SCOUT_SURVEY_ONLY
+@@ -2023,0 +2027 @@
++      #endif
+@@ -2795,0 +2800,37 @@
++#ifdef SIGNALMAP_SCOUT_SURVEY_ONLY
++  if (scan_mode != WIFI_SCAN_OFF && scan_mode != WIFI_SCAN_WAR_DRIVE &&
++      scan_mode != WIFI_SCAN_GPS_DATA && scan_mode != WIFI_SCAN_GPS_NMEA)
++    return;
++
++  sigroamOnStartScan(scan_mode);
++  if (scan_mode == WIFI_SCAN_OFF) {
++    #ifdef HAS_ACT_LED
++      digitalWrite(ACT_LED_PIN, LOW);
++    #endif
++    StopScan(scan_mode, reportWardriveSave);
++    return;
++  }
++
++  #ifdef HAS_ACT_LED
++    digitalWrite(ACT_LED_PIN, HIGH);
++  #endif
++  if (scan_mode == WIFI_SCAN_WAR_DRIVE) {
++    this->reloadGeofences();
++    this->geofence_paused = false;
++    this->active_geofence_name = "";
++    this->wardrive_channel_index = 0;
++    #ifdef HAS_PSRAM
++      if (mac_history != nullptr)
++    #endif
++    memset(mac_history, 0, mac_history_len * sizeof(*mac_history));
++    this->mac_history_cursor = 0;
++    #ifdef HAS_BT
++      RunBluetoothScan(scan_mode, color);
++    #endif
++    RunBeaconScan(scan_mode, color);
++    this->updateGeofenceState(true);
++  } else if (scan_mode == WIFI_SCAN_GPS_NMEA) {
++    gps_obj.enable_queue();
++  }
++  this->currentScanMode = scan_mode;
++#else
+@@ -2993,0 +3035 @@
++#endif
+@@ -3190,0 +3233,30 @@
++#ifdef SIGNALMAP_SCOUT_SURVEY_ONLY
++  const bool survey = currentScanMode == WIFI_SCAN_WAR_DRIVE;
++  if (survey || currentScanMode == WIFI_CONNECTED || this->wifi_initialized) {
++    this->shutdownWiFi();
++    if (!this->wifi_connected) {
++      this->connected_network = "";
++      this->ip_addr = IPAddress(0, 0, 0, 0);
++      this->gateway = IPAddress(0, 0, 0, 0);
++      this->subnet = IPAddress(0, 0, 0, 0);
++    }
++  }
++  if (survey) {
++    #ifdef HAS_BT
++      this->shutdownBLE();
++      this->ble_scanning = false;
++    #endif
++    if (reportWardriveSave) {
++      Serial.println(F("Save: phase=flush"));
++      buffer_obj.flushWardrive();
++      Serial.println(F("Save: phase=close"));
++      const bool csvSaved = buffer_obj.closeWardrive();
++      const bool poiSaved = this->closePoiFile(true);
++      Serial.println(csvSaved && poiSaved ? F("Save: phase=done") : F("Save: phase=error"));
++    } else {
++      this->closePoiFile();
++    }
++  }
++  gps_obj.disable_queue();
++  this->currentScanMode = WIFI_SCAN_OFF;
++#else
+@@ -3389,0 +3462 @@
++#endif
+@@ -6890,0 +6964 @@
++  #ifndef SIGNALMAP_SCOUT_SURVEY_ONLY
+@@ -6893 +6967,3 @@
+-  else if (scan_mode == WIFI_SCAN_WAR_DRIVE) {
++  else
++  #endif
++  if (scan_mode == WIFI_SCAN_WAR_DRIVE) {
+@@ -6935,0 +7012 @@
++  #ifndef SIGNALMAP_SCOUT_SURVEY_ONLY
+@@ -6945,0 +7023 @@
++  #endif
+@@ -7395 +7473,5 @@
+-    pBLEScan->setActiveScan(true); //active scan uses more power, but get results faster
++    #ifdef SIGNALMAP_SCOUT_SURVEY_ONLY
++      pBLEScan->setActiveScan(false);
++    #else
++      pBLEScan->setActiveScan(true);
++    #endif
+@@ -12675,0 +12758,25 @@
++#ifdef SIGNALMAP_SCOUT_SURVEY_ONLY
++  if (currentScanMode == WIFI_SCAN_WAR_DRIVE) {
++    if (currentTime - initTime >= this->channel_hop_delay * HOP_DELAY) {
++      initTime = millis();
++      if (gps_obj.getGpsModuleStatus())
++        this->executeWarDrive();
++    }
++    if (currentTime - this->last_ui_update >= 3000) {
++      this->last_ui_update = millis();
++      this->displayWardriveStats();
++    }
++  } else if (currentScanMode == WIFI_SCAN_GPS_DATA && currentTime - initTime >= 5000) {
++    initTime = millis();
++    this->RunGPSInfo();
++  } else if (currentScanMode == WIFI_SCAN_GPS_NMEA && currentTime - initTime >= 1000) {
++    initTime = millis();
++    this->RunGPSNmea();
++  } else if (currentScanMode == WIFI_SCAN_OFF && gps_obj.queue_enabled()) {
++    gps_obj.disable_queue();
++  }
++
++  this->wifi_connected = WiFi.status() == WL_CONNECTED;
++  if (this->wifi_connected)
++    this->wifi_initialized = true;
++#else
+@@ -13263,0 +13371 @@
++#endif
+diff --git a/esp32_marauder/esp32_marauder.ino b/esp32_marauder/esp32_marauder.ino
+--- a/esp32_marauder/esp32_marauder.ino
++++ b/esp32_marauder/esp32_marauder.ino
+@@ -380,0 +381 @@
++#ifndef SIGNALMAP_SCOUT_SURVEY_ONLY
+@@ -381,0 +383 @@
++#endif
+@@ -462,0 +465 @@
++#ifndef SIGNALMAP_SCOUT_SURVEY_ONLY
+@@ -463,0 +467 @@
++#endif

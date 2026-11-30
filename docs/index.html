@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Install Wardriver survey firmware on the PINGEQUA Scout Lite and download the Flipper Zero app.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <title>Wardriver · Scout Lite installer</title>
+  <link rel="stylesheet" href="./installer.css">
+  <script src="./vendor/spark-md5-3.0.2.js"></script>
+  <script type="module" src="./installer.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="./">Wardriver <span>by oinkers</span></a>
+    <a href="https://github.com/sixtenths/wardriver">GitHub</a>
+  </header>
+
+  <main>
+    <div class="intro">
+      <h1>Scout Lite installer</h1>
+      <p>Install Wardriver’s survey firmware on a PINGEQUA Scout Lite with an ESP32-C5 and 8&nbsp;MB of flash. Use Chrome or Edge on a computer with a USB data cable.</p>
+    </div>
+
+    <section class="panel">
+      <h2>Install Scout firmware</h2>
+      <ol class="steps">
+        <li>Power off the Flipper, detach the Scout, then plug the Scout directly into your computer.</li>
+        <li>Hold <kbd>BOOT</kbd>, tap <kbd>RESET</kbd>, then release <kbd>BOOT</kbd>.</li>
+        <li>Choose your firmware below and select the Scout’s USB port.</li>
+      </ol>
+
+      <p id="browser-message" class="notice" hidden></p>
+      <noscript><p class="notice">Enable JavaScript to use the USB installer.</p></noscript>
+
+      <fieldset id="options" disabled>
+        <legend>Firmware</legend>
+        <label class="option">
+          <input type="radio" name="firmware" value="public" checked>
+          <span><strong>Wardriver survey firmware</strong><small>Saves Wi-Fi and Bluetooth surveys with GPS to the Scout’s microSD card.</small></span>
+        </label>
+        <label class="option">
+          <input type="radio" name="firmware" value="local">
+          <span><strong>Use my own build</strong><small>Choose the Scout app image you built with your upload key. The file stays on this computer.</small></span>
+        </label>
+        <div id="local-file" class="file" hidden>
+          <label for="image">Scout app image (.bin)</label>
+          <input id="image" type="file" accept=".bin,application/octet-stream">
+        </div>
+
+        <label class="confirmation">
+          <input id="confirmed" type="checkbox">
+          <span>I’ve confirmed this is a Scout Lite ESP32-C5, and I’m ready to replace its firmware.</span>
+        </label>
+      </fieldset>
+
+      <button id="install" type="button" disabled>Connect and install</button>
+      <div class="result">
+        <progress id="progress" aria-label="Firmware write progress" max="100" hidden></progress>
+        <p id="status" role="status"></p>
+        <details id="log-details" hidden>
+          <summary>USB log</summary>
+          <pre id="log"></pre>
+        </details>
+      </div>
+
+      <p class="footnote">This installer leaves the microSD card and saved Wi-Fi settings alone. For automatic SignalMap uploads, use the build option with your own contributor key. <a href="https://github.com/sixtenths/wardriver/tree/main/scout">Build and upload guide</a></p>
+    </section>
+
+    <section class="panel flipper">
+      <div>
+        <h2>Flipper Zero app</h2>
+        <p>Wardriver v0.9.4 · App API 88.2</p>
+      </div>
+      <a class="action secondary" href="https://github.com/sixtenths/wardriver/releases/download/v0.9.4/sigroam.fap">Download app</a>
+      <p class="footnote">Copy the FAP to <code>apps/GPIO/</code> on your Flipper’s microSD card with qFlipper. <a href="https://github.com/sixtenths/wardriver/tree/main/wardriver">Flipper setup guide</a></p>
+    </section>
+  </main>
+</body>
+</html>

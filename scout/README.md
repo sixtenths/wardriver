@@ -4,6 +4,10 @@ This is the Scout Lite firmware used alongside the [Wardriver Flipper app](../wa
 
 If the Scout briefly resets when the Flipper changes power sources, the Flipper app can reconnect and resume surveying. A restarted Scout opens a fresh survey file and its on-screen counts start over. Preserve both files if you want both segments. The upload worker gives the Flipper time to reconnect before using the Scout's radio.
 
+## Install from a browser
+
+The [Scout Lite web installer](https://sixtenths.github.io/wardriver/) works with the 8 MB ESP32-C5 Scout Lite. Its public firmware records passive Wi-Fi and Bluetooth surveys with GPS and saves them to the microSD card. You can also use the installer to flash your own app image built with an upload key.
+
 ## Build for the Scout Lite ESP32-C5
 
 Use Arduino CLI 1.5.1, Git, and the ESP32 Arduino core 3.3.12. Clone the pinned [Scout Lite source](https://github.com/pingequalab/ESP32Marauder/tree/3b41073437d1896d37fb0ebae8ef30928dbf5131). The following commands use Git Bash or a similar shell and assume a checkout of this Wardriver repository in the current directory.
@@ -35,7 +39,7 @@ arduino-cli compile \
   esp32_marauder
 ~~~
 
-The app image in that output directory is for the Scout Lite C5. Use the board's documented update procedure. Preserve an existing device's microSD card and saved Wi-Fi settings if you are updating it. To check the save transcript and SSID formatting without Scout hardware, run the host tests from the patched checkout.
+Choose **Use my own build** in the web installer and select the compiled `esp32_marauder.ino.bin` app image. The installer checks the Scout’s chip and partition table. On the factory layout it writes app0 at `0x10000` and the boot selection at `0xE000`. On a blank chip it also writes the bootloader at `0x2000` and the partition table at `0x8000`. Both paths preserve the microSD card, NVS and SPIFFS. To check the save transcript and SSID formatting without Scout hardware, run the host tests from the patched checkout.
 
 ~~~sh
 c++ -std=c++17 -Wall -Wextra -Werror -Iesp32_marauder \

@@ -1,0 +1,96 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: #101315;
+  color: #f0f2ef;
+  font-synthesis: none;
+  --muted: #adb6b5;
+  --line: #343d42;
+  --panel: #181d20;
+  --accent: #bff19a;
+  --focus: #ccf5ae;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font-size: 1rem; line-height: 1.55; }
+a { color: var(--accent); text-underline-offset: .2em; }
+a:hover { color: #def9cb; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+
+.bar {
+  max-width: 52rem;
+  margin: auto;
+  padding: 1.2rem 1.5rem;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.bar > a { color: var(--muted); }
+.bar .brand { color: inherit; font-weight: 700; text-decoration: none; }
+.brand span { margin-left: .35rem; font-size: .86rem; color: var(--muted); font-weight: 400; }
+main { max-width: 52rem; margin: 0 auto; padding: 3rem 1.5rem; }
+.intro { margin-bottom: 1.7rem; }
+.intro p { max-width: 37rem; margin: .7rem 0 0; color: var(--muted); }
+h1, h2 { line-height: 1.2; margin: 0; }
+h1 { font-size: clamp(2rem, 6vw, 3.15rem); letter-spacing: -.048em; }
+h2 { font-size: 1.25rem; letter-spacing: -.018em; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: .85rem; padding: 1.6rem; }
+.panel + .panel { margin-top: 1rem; }
+.steps { padding-left: 1.35rem; color: var(--muted); margin: .85rem 0 1.4rem; }
+.steps li + li { margin-top: .34rem; }
+.steps li::marker { color: var(--accent); font-weight: 600; }
+kbd, code { font-family: ui-monospace, monospace; font-size: .89em; }
+kbd { padding: .11rem .25rem; border: 1px solid var(--line); border-radius: .23rem; color: #eef1ef; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { font-weight: 650; margin-bottom: .45rem; padding: 0; }
+.option, .confirmation { display: flex; align-items: flex-start; gap: .65rem; cursor: pointer; }
+.option { padding: .74rem .85rem; margin-bottom: .44rem; border: 1px solid var(--line); border-radius: .47rem; }
+.option:has(:checked) { border-color: #789965; background: #202b23; }
+.option input, .confirmation input { accent-color: var(--accent); margin: .32em 0 0; flex: none; width: 1rem; height: 1rem; }
+.option strong, .option small { display: block; }
+.option small { color: var(--muted); font-size: .88rem; }
+.confirmation { margin: .95rem 0 1rem; font-size: .92rem; }
+.file { margin: .8rem 0; }
+.file label { display: block; margin-bottom: .25rem; }
+.file input { width: 100%; font: inherit; color: var(--muted); }
+button, .action {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 2.8rem;
+  padding: .55rem .95rem;
+  border: 1px solid transparent;
+  border-radius: .42rem;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+button { background: var(--accent); color: #12220e; cursor: pointer; }
+button:not(:disabled):hover { background: #d2f9b7; }
+button:disabled { background: #303937; color: #acbab1; cursor: default; }
+.secondary { border-color: var(--line); color: var(--accent); background: #21272a; }
+.secondary:hover { background: #2a3336; }
+.result { margin-top: .8rem; }
+.result p { margin: .5rem 0; }
+.result p:empty { display: none; }
+.result p[data-state="error"], .notice { color: #ffcbac; }
+.result p[data-state="success"] { color: var(--accent); }
+progress { width: 100%; height: .65rem; accent-color: var(--accent); }
+details { font-size: .88rem; color: var(--muted); }
+summary { cursor: pointer; width: fit-content; }
+pre { max-height: 10rem; overflow: auto; background: #111518; padding: .5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.footnote { color: var(--muted); font-size: .9rem; margin: 1rem 0 0; }
+.flipper { display: grid; grid-template-columns: 1fr auto; gap: .25rem 1rem; align-items: center; }
+.flipper div p { color: var(--muted); font-size: .88rem; margin: .35rem 0 0; }
+.flipper .footnote { grid-column: 1 / -1; margin-top: .5rem; }
+
+@media (max-width: 32rem) {
+  .bar { padding: 1rem; }
+  main { padding: 2rem 1rem; }
+  .panel { padding: 1rem; }
+  .flipper { display: flex; flex-wrap: wrap; gap: .75rem; }
+  .flipper .footnote { margin: 0; }
+}
