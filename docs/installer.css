@@ -28,7 +28,8 @@ a:hover { color: #def9cb; }
   gap: 1rem;
   border-bottom: 1px solid var(--line);
 }
-.bar > a { color: var(--muted); }
+.bar nav { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .35rem 1rem; }
+.bar nav a { color: var(--muted); }
 .bar .brand { color: inherit; font-weight: 700; text-decoration: none; }
 .brand span { margin-left: .35rem; font-size: .86rem; color: var(--muted); font-weight: 400; }
 main { max-width: 52rem; margin: 0 auto; padding: 3rem 1.5rem; }
@@ -86,6 +87,15 @@ pre { max-height: 10rem; overflow: auto; background: #111518; padding: .5rem; wh
 .flipper { display: grid; grid-template-columns: 1fr auto; gap: .25rem 1rem; align-items: center; }
 .flipper div p { color: var(--muted); font-size: .88rem; margin: .35rem 0 0; }
 .flipper .footnote { grid-column: 1 / -1; margin-top: .5rem; }
+.signup > p { color: var(--muted); margin: .5rem 0 1rem; }
+.signup label { display: block; font-weight: 650; margin-bottom: .25rem; }
+.signup input, #named-key input { width: 100%; max-width: 32rem; min-height: 2.7rem; background: #111619; border: 1px solid #4e6063; border-radius: .42rem; font: inherit; color: inherit; padding: .55rem .7rem; }
+#registered-key { font-family: ui-monospace, monospace; }
+.signup small, #named-key small { display: block; color: var(--muted); margin-top: .35rem; }
+.signup-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .8rem; }
+#registration-message { color: var(--accent); margin: .75rem 0 0; }
+#registration-message:empty { display: none; }
+#registration-message[data-state="error"] { color: #ffcbac; }
 
 @media (max-width: 32rem) {
   .bar { padding: 1rem; }

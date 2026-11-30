@@ -1,4 +1,5 @@
 import { ESPLoader, Transport } from "./vendor/esptool-js-0.7.1.js";
+import { personalizeScoutFirmware } from "./personalize-scout.js";
 
 const PARTITION_TABLE_ADDRESS = 0x8000;
 const PARTITION_TABLE_SIZE = 0xc00;
@@ -6,9 +7,11 @@ const SCOUT_TABLE_MD5 = "801ba71678a964614657a6d8fbc6baca";
 const EMPTY_TABLE_MD5 = "988a096f6bee866b744ec2be0247ba9e";
 const APP_ADDRESS = 0x10000;
 const APP_CAPACITY = 0x330000;
+const CONTRIBUTOR_KEY = /^[A-Za-z0-9_-]{43}$/;
 
 const options = document.querySelector("#options");
 const imageInput = document.querySelector("#image");
+const keyInput = document.querySelector("#contributor-key");
 const confirmation = document.querySelector("#confirmed");
 const install = document.querySelector("#install");
 const status = document.querySelector("#status");
@@ -21,16 +24,19 @@ const serial = window.isSecureContext && navigator.serial;
 const flasherReady = serial && window.SparkMD5;
 let busy = false;
 
-function localBuildSelected() {
-  return options.querySelector('input[name="firmware"]:checked').value === "local";
+function selectedMode() {
+  return options.querySelector('input[name="firmware"]:checked').value;
 }
 
 function updateControls() {
-  const useLocal = localBuildSelected();
+  const mode = selectedMode();
+  const useLocal = mode === "local";
   document.querySelector("#local-file").hidden = !useLocal;
+  document.querySelector("#named-key").hidden = mode !== "named";
   options.disabled = !flasherReady || busy;
   install.disabled = !flasherReady || busy || !confirmation.checked ||
-    (useLocal && !imageInput.files.length);
+    (useLocal && !imageInput.files.length) ||
+    (mode === "named" && !CONTRIBUTOR_KEY.test(keyInput.value.trim()));
 }
 
 function showStatus(message, state = "") {
@@ -79,7 +85,9 @@ async function installFirmware() {
   progress.removeAttribute("value");
   log.textContent = "";
   logDetails.hidden = true;
-  const localFile = localBuildSelected() ? imageInput.files[0] : null;
+  const mode = selectedMode();
+  const localFile = mode === "local" ? imageInput.files[0] : null;
+  const contributorKey = mode === "named" ? keyInput.value.trim() : "";
   let transport;
   let connected = false;
   let writing = false;
@@ -96,7 +104,8 @@ async function installFirmware() {
       throw new Error("This file is too large for the Scout’s app partition. Select the app .bin.");
     }
     const manifest = await readManifest();
-    const app = localFile ? new Uint8Array(await localFile.arrayBuffer()) : await fetchPart(manifest.app);
+    let app = localFile ? new Uint8Array(await localFile.arrayBuffer()) : await fetchPart(manifest.app);
+    if (contributorKey) app = await personalizeScoutFirmware(app, contributorKey);
     validateAppImage(app);
 
     showStatus("Checking the Scout’s chip and flash layout…");
@@ -186,5 +195,6 @@ if (!flasherReady) {
 }
 
 options.addEventListener("change", updateControls);
+keyInput.addEventListener("input", updateControls);
 install.addEventListener("click", installFirmware);
 updateControls();

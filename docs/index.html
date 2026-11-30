@@ -5,16 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="description" content="Install Wardriver Scout Lite firmware, download the Flipper Zero app, and set up survey uploads to cum.dev.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://cum.dev/map/api/scout/register; base-uri 'none'; object-src 'none'; form-action 'none'">
   <title>Wardriver · Scout Lite installer</title>
   <link rel="stylesheet" href="./installer.css">
   <script src="./vendor/spark-md5-3.0.2.js"></script>
-  <script type="module" src="./installer.js?v=public-scout"></script>
+  <script type="module" src="./installer.js?v=contributor-key"></script>
+  <script type="module" src="./register.js"></script>
 </head>
 <body>
   <header class="bar">
     <a class="brand" href="./">Wardriver <span>by oinkers</span></a>
-    <a href="https://github.com/sixtenths/wardriver">GitHub</a>
+    <nav aria-label="Main navigation"><a href="#join">Get an upload key</a><a href="https://github.com/sixtenths/wardriver">GitHub</a></nav>
   </header>
 
   <main>
@@ -23,7 +24,7 @@
       <p>Install Wardriver’s survey firmware on a PINGEQUA Scout Lite with an ESP32-C5 and 8&nbsp;MB of flash. Use Chrome or Edge on a computer with a USB data cable.</p>
     </div>
 
-    <section class="panel">
+    <section class="panel" id="install-firmware">
       <h2>Install Scout firmware</h2>
       <ol class="steps">
         <li>Power off the Flipper, detach the Scout, then plug the Scout directly into your computer.</li>
@@ -40,6 +41,15 @@
           <input type="radio" name="firmware" value="public" checked>
           <span><strong>Wardriver survey firmware</strong><small>Saves surveys to the Scout’s microSD card and uploads them to cum.dev as public-scout after Wi-Fi setup.</small></span>
         </label>
+        <label class="option">
+          <input type="radio" name="firmware" value="named">
+          <span><strong>Use a contributor key</strong><small>Upload to cum.dev under your own reserved name.</small></span>
+        </label>
+        <div id="named-key" class="file" hidden>
+          <label for="contributor-key">Upload key</label>
+          <input id="contributor-key" type="password" autocomplete="off" spellcheck="false" aria-describedby="named-help">
+          <small id="named-help"><a href="#join">Get an upload key</a>. The installer adds your key to the firmware on this computer.</small>
+        </div>
         <label class="option">
           <input type="radio" name="firmware" value="local">
           <span><strong>Use my own build</strong><small>Choose a build with your contributor key to upload under your own name. The firmware file stays on this computer.</small></span>
@@ -66,6 +76,29 @@
       </div>
 
       <p class="footnote">On the Flipper, use <strong>Upload → Set WiFi</strong> to connect. The public build can send new surveys and eligible logs already on the card to the <a href="https://cum.dev/map/">public map at cum.dev/map</a>. <a href="https://github.com/sixtenths/wardriver/tree/main/scout#upload-from-the-public-build">Upload setup</a>.</p>
+    </section>
+
+    <section class="panel signup" id="join">
+      <h2>Get an upload key</h2>
+      <p>Reserve a contributor name for your Scout uploads on cum.dev.</p>
+      <form id="scout-registration" data-endpoint="https://cum.dev/map/api/scout/register">
+        <label for="contributor-name">Contributor name</label>
+        <input id="contributor-name" name="name" required maxlength="32" autocomplete="off" spellcheck="false" aria-describedby="name-help">
+        <small id="name-help">Your name appears on the public map.</small>
+        <div class="signup-actions"><button type="submit">Create upload key</button></div>
+      </form>
+      <div id="registration-result" hidden>
+        <p>Uploads will appear as <strong id="registered-name"></strong>.</p>
+        <label for="registered-key">Your upload key</label>
+        <input id="registered-key" readonly autocomplete="off" spellcheck="false">
+        <small>Save this key now. This page shows it once. Keep it private.</small>
+        <div class="signup-actions">
+          <button id="copy-upload-key" type="button">Copy key</button>
+          <button id="use-upload-key" class="secondary" type="button">Use key in installer</button>
+        </div>
+      </div>
+      <p id="registration-message" role="status" aria-live="polite"></p>
+      <noscript><p>Enable JavaScript to create and copy an upload key.</p></noscript>
     </section>
 
     <section class="panel flipper">
