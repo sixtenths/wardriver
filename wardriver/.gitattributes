@@ -1,0 +1,3 @@
+# Preserve the upstream serial fixture bytes.
+tools/host_test/fixtures/*.bin -text
+tools/host_test/fixtures/*.txt -text

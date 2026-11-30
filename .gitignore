@@ -1,0 +1,8 @@
+**/dist/
+**/SignalMapEndpoint.h
+**/SignalMapEndpoint.config.h
+!scout/esp32_marauder/SignalMapEndpoint.h
+*.fap
+*.bin
+!wardriver/tools/host_test/fixtures/*.bin
+*.zip

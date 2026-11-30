@@ -1,0 +1,867 @@
+diff --git a/.gitignore b/.gitignore
+--- a/.gitignore
++++ b/.gitignore
+@@ -10,0 +11 @@
++SignalMapEndpoint.config.h
+diff --git a/esp32_marauder/Buffer.cpp b/esp32_marauder/Buffer.cpp
+--- a/esp32_marauder/Buffer.cpp
++++ b/esp32_marauder/Buffer.cpp
+@@ -35,0 +36,4 @@
++  #ifdef MARAUDER_C5
++    if (wardriveCsv && !file)
++      sigroamNoteSdDrop();
++  #endif
+@@ -72,0 +77,5 @@
++  #ifdef MARAUDER_C5
++    wardriveCsv = !is_pcap && !is_gpx && strcmp(file_name, "wardrive") == 0;
++    finalWardriveWrite = false;
++    wardriveExpectedBytes = 0;
++  #endif
+@@ -107 +116,4 @@
+-    //Serial.print(";"); 
++    #ifdef MARAUDER_C5
++      if (wardriveCsv && writing && !is_pcap)
++        sigroamNoteSdDrop();
++    #endif
+@@ -222,0 +235,7 @@
++  #ifdef MARAUDER_C5
++    if (wardriveCsv) {
++      wardriveExpectedBytes += expect;
++      if (finalWardriveWrite)
++        file.flush();
++    }
++  #endif
+@@ -226,0 +246,5 @@
++    #ifdef MARAUDER_C5
++      if (wardriveCsv && !verifyWardriveFile())
++        sigroamNoteSdDrop();
++      wardriveExpectedBytes = 0;
++    #endif
+@@ -232,0 +257,4 @@
++      #ifdef MARAUDER_C5
++        if (wardriveCsv)
++          wardriveExpectedBytes = header_len;
++      #endif
+@@ -252,0 +281,6 @@
++  #ifdef MARAUDER_C5
++    if (!buf && wardriveCsv) {
++      sigroamNoteSdDrop();
++      return;
++    }
++  #endif
+@@ -298,0 +333,33 @@
++
++#ifdef MARAUDER_C5
++bool Buffer::verifyWardriveFile() {
++  if (!fs || wardriveExpectedBytes == 0)
++    return false;
++  File saved = fs->open(fileName, FILE_READ);
++  const bool complete = saved && saved.size() == wardriveExpectedBytes &&
++                        saved.seek(wardriveExpectedBytes - 1) && saved.read() == '\n';
++  saved.close();
++  return complete;
++}
++
++void Buffer::flushWardrive() {
++  if (!wardriveCsv || !writing)
++    return;
++  // The final write closes this segment without opening another empty log.
++  rotate_bytes = 0;
++  finalWardriveWrite = true;
++  save();
++}
++
++bool Buffer::closeWardrive() {
++  const bool complete = wardriveCsv && verifyWardriveFile();
++  if (wardriveCsv && fs && !complete)
++    sigroamNoteSdDrop();
++  wardriveCsv = false;
++  finalWardriveWrite = false;
++  writing = false;
++  fs = nullptr;
++  serial = false;
++  return complete && sigroam_state.sd_drops == 0;
++}
++#endif
+diff --git a/esp32_marauder/Buffer.h b/esp32_marauder/Buffer.h
+--- a/esp32_marauder/Buffer.h
++++ b/esp32_marauder/Buffer.h
+@@ -31,0 +32,4 @@
++    #ifdef MARAUDER_C5
++      void flushWardrive();
++      bool closeWardrive();
++    #endif
+@@ -59,0 +64,6 @@
++    #ifdef MARAUDER_C5
++      bool verifyWardriveFile();
++      bool wardriveCsv = false;
++      bool finalWardriveWrite = false;
++      size_t wardriveExpectedBytes = 0;
++    #endif
+diff --git a/esp32_marauder/CommandLine.cpp b/esp32_marauder/CommandLine.cpp
+--- a/esp32_marauder/CommandLine.cpp
++++ b/esp32_marauder/CommandLine.cpp
+@@ -2,0 +3 @@
++#include "SignalMapSync.h"
+@@ -268,5 +269,2 @@
+-  if(wifi_scan_obj.scanning() && wifi_scan_obj.currentScanMode == WIFI_SCAN_GPS_NMEA){
+-    if(input != STOPSCAN_CMD) return;    
+-  }
+-  else
+-    Serial.println("#" + input);
++  const bool streaming_gps = wifi_scan_obj.scanning() && wifi_scan_obj.currentScanMode == WIFI_SCAN_GPS_NMEA;
++  if (streaming_gps && input != STOPSCAN_CMD) return;
+@@ -274,0 +273,14 @@
++  if (!streaming_gps) {
++    if (cmd_args.get(0) == JOIN_CMD && this->argSearch(&cmd_args, "-p") != -1) {
++      const int ap_arg = this->argSearch(&cmd_args, "-a");
++      const String index = ap_arg >= 0 && ap_arg + 1 < cmd_args.size() ? cmd_args.get(ap_arg + 1) : String();
++      const bool numeric = index.length() && index.length() <= 4 &&
++                           strspn(index.c_str(), "0123456789") == index.length();
++      if (numeric)
++        Serial.println("#join -a " + index + " -p ***");
++      else
++        Serial.println(F("#join -p ***"));
++    } else {
++      Serial.println("#" + input);
++    }
++  }
+@@ -688,32 +700,5 @@
+-    #ifdef HAS_DIRECT_UPLOAD
+-      int dest_sw = this->argSearch(&cmd_args, "-d");
+-      String upload_dest_arg = cmd_args.get(dest_sw + 1);
+-      int upload_dest = -1;
+-
+-      if (upload_dest_arg == "wdg")
+-        upload_dest = WDG_UPLOAD;
+-      else if (upload_dest_arg == "wigle")
+-        upload_dest = WIGLE_UPLOAD;
+-      else if (upload_dest_arg == "both")
+-        upload_dest = BOTH_UPLOAD;
+-
+-      if (upload_dest > -1) {
+-        // SCOUT-LITE
+-        const uint8_t mode_before_upload = wifi_scan_obj.currentScanMode;
+-        if (!wifi_scan_obj.joinSavedWiFi(false)) {
+-          Serial.println(F("Failed to connect to saved WiFi"));
+-          return;
+-        }
+-        delay(1000);
+-        WiFiScan::WardriveUploadResult result = wifi_scan_obj.uploadWardriveLogs(upload_dest);
+-        WiFi.disconnect(true);
+-        delay(100);
+-        if (!result.any_failed && mode_before_upload == WIFI_SCAN_WAR_DRIVE)
+-          this->startScanFromCLI(WIFI_SCAN_WAR_DRIVE, TFT_GREEN, "Wardrive");
+-        else
+-          wifi_scan_obj.StartScan(WIFI_SCAN_OFF, TFT_RED);
+-        Serial.println(F("Upload complete"));
+-      }
+-    #else
+-      Serial.println("Direct upload not supported");
+-    #endif
++    // Scout Lite: route SigRoam Upload to SignalMap.
++    Serial.println(F("Uploading cum.dev/map..."));
++    signalmapSyncRequest();
++    Serial.println(F("Upload OK"));
++    Serial.println(F("Upload complete"));
+diff --git a/esp32_marauder/CommandLine.h b/esp32_marauder/CommandLine.h
+--- a/esp32_marauder/CommandLine.h
++++ b/esp32_marauder/CommandLine.h
+@@ -208,0 +209,3 @@
++#ifdef SIGNALMAP_SCOUT_NO_WIGLE
++const char PROGMEM HELP_UPLOAD_CMD[] = "upload";
++#else
+@@ -209,0 +213 @@
++#endif
+diff --git a/esp32_marauder/GpsInterface.cpp b/esp32_marauder/GpsInterface.cpp
+--- a/esp32_marauder/GpsInterface.cpp
++++ b/esp32_marauder/GpsInterface.cpp
+@@ -17,0 +18,3 @@
++/* Recovery runs inside the main loop. Keep its probes short so a missing GPS
++ * cannot block the CLI/scan-start handshake for several seconds. */
++static const uint32_t RECOVER_PROBE_MS = 300;
+@@ -20,2 +23,2 @@
+-
+-  
++  this->last_fix_ms = 0;
++
+@@ -34,2 +36,0 @@
+-  MicroNMEA::sendSentence(Serial2, "$PSTMSRR");
+-
+@@ -36,0 +38,8 @@
++
++  // Do not restart a healthy receiver. A charger glitch can reset the ESP32
++  // while the L86 stays powered; an unconditional $PSTMSRR here threw away a
++  // valid hot fix and forced a cold start. Restart only when nothing arrived.
++  if (!Serial2.available()) {
++    MicroNMEA::sendSentence(Serial2, "$PSTMSRR");
++    delay(1000);
++  }
+@@ -39,0 +49 @@
++    this->last_nmea_ms = millis();
+@@ -59,3 +69,6 @@
+-}
+-
+-bool GpsInterface::probeBaud(uint32_t baud) {
++  this->last_nmea_ms = millis();
++  this->last_fix_ms = millis();
++  this->last_recover_ms = millis();
++}
++
++bool GpsInterface::probeBaud(uint32_t baud, uint32_t window_ms) {
+@@ -71 +84 @@
+-  while (millis() - start < PROBE_MS) {
++  while (millis() - start < window_ms) {
+@@ -103 +116 @@
+-  if (probeBaud(115200)) {
++  if (probeBaud(115200, PROBE_MS)) {
+@@ -107 +120 @@
+-  if (probeBaud(9600)) {
++  if (probeBaud(9600, PROBE_MS)) {
+@@ -110 +123 @@
+-    if (probeBaud(115200)) {
++    if (probeBaud(115200, PROBE_MS)) {
+@@ -114 +127 @@
+-    probeBaud(9600);
++    probeBaud(9600, PROBE_MS);
+@@ -118 +131 @@
+-  if (probeBaud(38400)) {
++  if (probeBaud(38400, PROBE_MS)) {
+@@ -122 +135 @@
+-  probeBaud(9600);
++  probeBaud(9600, PROBE_MS);
+@@ -123,0 +137,45 @@
++}
++
++// A charger transition can reset the L86 without resetting the ESP32. The GPS
++// then talks at its boot baud (usually 9600) while Serial2 is still at 115200,
++// so the board looks alive but no NMEA parses. Probe both rates and restore
++// 115200. Called only after a five-second silence, so normal sentences never
++// trigger it.
++void GpsInterface::recoverGps() {
++  const uint32_t now = millis();
++  if ((uint32_t)(now - this->last_recover_ms) < 15000u) {
++    return;
++  }
++  this->last_recover_ms = now;
++
++  Serial2.end();
++  delay(20);
++
++  bool recovered = false;
++  if (probeBaud(115200, RECOVER_PROBE_MS)) {
++    recovered = true;
++  } else if (probeBaud(9600, RECOVER_PROBE_MS)) {
++    setGpsTo115200From9600();
++    if (probeBaud(115200, RECOVER_PROBE_MS)) {
++      recovered = true;
++    } else {
++      probeBaud(9600, RECOVER_PROBE_MS);
++      recovered = true;
++    }
++  } else if (probeBaud(38400, RECOVER_PROBE_MS)) {
++    recovered = true;
++  }
++
++  if (!recovered) {
++    // Leave a restart request where a booting module can hear it.
++    Serial2.begin(9600, SERIAL_8N1, GPS_TX, GPS_RX);
++    MicroNMEA::sendSentence(Serial2, "$PSTMSRR");
++    Serial.println(F("GPS recovery: no data, restart sent"));
++  } else {
++    Serial.println(F("GPS recovery: serial restored"));
++  }
++
++  this->gps_enabled = recovered;
++  this->good_fix = false;
++  this->last_nmea_ms = millis();
++  this->last_fix_ms = millis();
+@@ -580,0 +639,3 @@
++  if (this->good_fix) {
++    this->last_fix_ms = millis();
++  }
+@@ -764,0 +826 @@
++  bool parsed = false;
+@@ -771,0 +834 @@
++      parsed = true;
+@@ -781,0 +845,4 @@
++  if (parsed) {
++    this->last_nmea_ms = millis();
++  }
++
+@@ -784,5 +851,19 @@
+-  if ((nmea.isValid()) && (num_sat > 0))
+-    this->setGPSInfo();
+-
+-  else if ((!nmea.isValid()) && (num_sat <= 0)) {
+-    this->setGPSInfo();
++  if (parsed) {
++    if ((nmea.isValid()) && (num_sat > 0)) {
++      this->setGPSInfo();
++    } else {
++      this->good_fix = false;
++    }
++  }
++
++  const uint32_t now = millis();
++
++  // Do not keep reporting the last position when the receiver has gone quiet.
++  if (this->good_fix && (uint32_t)(now - this->last_fix_ms) > 5000u) {
++    this->good_fix = false;
++  }
++
++  // A charger plug/unplug can brown out the L86 and leave its UART at a
++  // different baud. Re-probe instead of waiting for the whole board to reset.
++  if ((uint32_t)(now - this->last_nmea_ms) > 5000u) {
++    this->recoverGps();
+diff --git a/esp32_marauder/GpsInterface.h b/esp32_marauder/GpsInterface.h
+--- a/esp32_marauder/GpsInterface.h
++++ b/esp32_marauder/GpsInterface.h
+@@ -113,0 +114,6 @@
++    /* Charger plug/unplug can brown out the GPS module and reset its UART to
++     * 9600 while Serial2 is still at 115200. Track traffic and re-probe when it
++     * goes quiet instead of waiting for a whole-board reboot. */
++    uint32_t last_nmea_ms = 0;
++    uint32_t last_fix_ms = 0;
++    uint32_t last_recover_ms = 0;
+@@ -130 +136 @@
+-    bool probeBaud(uint32_t baud);
++    bool probeBaud(uint32_t baud, uint32_t window_ms);
+@@ -132,0 +139 @@
++    void recoverGps();
+diff --git a/esp32_marauder/SigRoam.cpp b/esp32_marauder/SigRoam.cpp
+--- a/esp32_marauder/SigRoam.cpp
++++ b/esp32_marauder/SigRoam.cpp
+@@ -0,0 +1,2 @@
++#include "SignalMapSync.h"
++#include "SignalMapEndpoint.h"
+@@ -80 +82 @@
+-  static uint32_t countLogsMissingWigleSidecar() {
++  static uint32_t countPendingLogs() {
+@@ -97,2 +99,5 @@
+-            !name.endsWith(".wigle") && !name.endsWith(".wdg") && !name.endsWith(".gpx") &&
+-            !SD.exists("/" + name + ".wigle"))
++            !name.endsWith(".wigle") && !name.endsWith(".wdg") && !name.endsWith(".gpx") && !name.endsWith(".signalmap") &&
++            #ifndef SIGNALMAP_SCOUT_NO_WIGLE
++            !SD.exists("/" + name + ".wigle") &&
++            #endif
++            !SD.exists("/" + name + ".signalmap"))
+@@ -146,5 +151 @@
+-    String wu = settings_obj.loadSetting<String>("wu");
+-    String wt = settings_obj.loadSetting<String>("wt");
+-    const uint8_t key = (wu.length() > 0 && wt.length() > 0) ? 1 : 0;
+-    wu = "";
+-    wt = "";
++    const uint8_t key = signalmapEndpoint::configured ? 1 : 0;
+@@ -212 +213 @@
+-    Serial.print(countLogsMissingWigleSidecar());
++    Serial.print(countPendingLogs());
+@@ -227,0 +229,3 @@
++    #ifdef MARAUDER_C5
++      Serial.println(F("Save: supported"));
++    #endif
+@@ -260,0 +265,23 @@
++  sd_obj.removeFile("/" + name + ".signalmap");
++  return true;
++}
++
++static String readDeviceName() {
++  String name;
++  File file = SD.open("/device_name.txt", FILE_READ);
++  if (file) {
++    name = file.readString();
++    file.close();
++    name.trim();
++  }
++  return name;
++}
++
++static bool saveDeviceName(const String& name) {
++  if (name.length() == 0 || name.length() > 32)
++    return false;
++  File file = SD.open("/device_name.txt", FILE_WRITE);
++  if (!file)
++    return false;
++  file.print(name);
++  file.close();
+@@ -307 +334 @@
+-          !name.endsWith(".wigle") && !name.endsWith(".wdg") && !name.endsWith(".gpx"))
++          !name.endsWith(".wigle") && !name.endsWith(".wdg") && !name.endsWith(".gpx") && !name.endsWith(".signalmap"))
+@@ -320 +347,85 @@
+-    if (sub == "mem") {
++    #ifdef MARAUDER_C5
++      if (sub == "stop" && cmd_args.size() == 2) {
++        const uint8_t mode = wifi_scan_obj.currentScanMode;
++        if (mode == WIFI_SCAN_WAR_DRIVE)
++          wifi_scan_obj.StartScan(WIFI_SCAN_OFF, 0, true);
++        if (mode == WIFI_SCAN_WAR_DRIVE || mode == WIFI_SCAN_OFF || mode == WIFI_CONNECTED)
++          Serial.println(F("Stopping WiFi tran/recv"));
++        else
++          Serial.println(F("Save: phase=error"));
++        return;
++      }
++    #endif
++    if (sub == "signalmap") {
++      if (cmd_args.size() > 2 && cmd_args.get(2) == "sync") signalmapSyncRequest();
++      else signalmapSyncStatus();
++    }
++    else if (sub == "wifi") {
++      String act = cmd_args.size() > 2 ? cmd_args.get(2) : "";
++      #ifdef MARAUDER_C5
++        if (act == "discover") {
++          if (wifi_scan_obj.currentScanMode == WIFI_SCAN_OFF ||
++              wifi_scan_obj.currentScanMode == WIFI_CONNECTED) {
++            wifi_scan_obj.discoverNearbyAccessPoints();
++            Serial.println(F("WifiScan: done"));
++          } else {
++            Serial.println(F("WifiScan: busy"));
++          }
++          return;
++        }
++      #endif
++      if (act == "rm") {
++        String arg = cmd_args.size() > 3 ? cmd_args.get(3) : "";
++        int idx = arg.toInt();
++        if (arg.length() > 0 && idx >= 0 && idx < settings_obj.getSavedWifiCount() &&
++            settings_obj.removeSavedWifiCredential((uint8_t)idx))
++          Serial.println(F("wifi removed"));
++        else
++          Serial.println(F("wifi remove failed"));
++      }
++      else {
++        const uint8_t count = settings_obj.getSavedWifiCount();
++        for (uint8_t i = 0; i < count; i++) {
++          String ssid, password;
++          if (settings_obj.loadSavedWifiCredential(i, ssid, password)) {
++            ssid.replace("\r", " ");
++            ssid.replace("\n", " ");
++            Serial.print(F("wifi "));
++            Serial.print(i);
++            Serial.print(' ');
++            Serial.println(ssid);
++          }
++          password = "";
++        }
++        Serial.println(F("wifi end"));
++      }
++    }
++    else if (sub == "name") {
++      if (cmd_args.size() <= 2) {
++        String current = readDeviceName();
++        if (current.length() > 0)
++          Serial.println("Name: " + current);
++        else
++          Serial.println(F("Name: (not set)"));
++      }
++      else {
++        String name;
++        for (int i = 2; i < cmd_args.size(); i++) {
++          if (name.length() > 0)
++            name += " ";
++          name += cmd_args.get(i);
++        }
++        name.trim();
++        name.replace("\r", " ");
++        name.replace("\n", " ");
++        if (name.length() == 0)
++          Serial.println(F("Name empty"));
++        else if (name.length() > 32)
++          Serial.println(F("Name too long (max 32)"));
++        else if (saveDeviceName(name))
++          Serial.println("Name set: " + name);
++        else
++          Serial.println(F("Name save failed"));
++      }
++    }
++    else if (sub == "mem") {
+diff --git a/esp32_marauder/WiFiScan.cpp b/esp32_marauder/WiFiScan.cpp
+--- a/esp32_marauder/WiFiScan.cpp
++++ b/esp32_marauder/WiFiScan.cpp
+@@ -3,0 +4 @@
++#include "sigroam_logic.h"
+@@ -10,0 +12 @@
++#include <new>
+@@ -1947,0 +1950 @@
++      #ifndef SIGNALMAP_SCOUT_NO_WIGLE
+@@ -1996,0 +2000 @@
++      #endif
+@@ -2492,0 +2497,46 @@
++#ifdef MARAUDER_C5
++void WiFiScan::discoverNearbyAccessPoints() {
++  for (int i = 0; i < access_points->size(); i++)
++    delete access_points->get(i).stations;
++  access_points->clear();
++  stations->clear();
++
++  const wifi_mode_t previousMode = WiFi.getMode();
++  if (!WiFi.mode(WIFI_STA))
++    return;
++
++  // Use the station driver's discovery results. This path has no capture file.
++  int16_t networkCount = WiFi.scanNetworks(true, false, true, 120);
++  const uint32_t started = millis();
++  while (networkCount == WIFI_SCAN_RUNNING && millis() - started < 10000) {
++    delay(10);
++    networkCount = WiFi.scanComplete();
++  }
++  if (networkCount == WIFI_SCAN_RUNNING)
++    esp_wifi_scan_stop();
++
++  constexpr int maxAccessPoints = 64;
++  for (int16_t index = 0; index < networkCount && access_points->size() < maxAccessPoints; index++) {
++    AccessPoint ap{};
++    ap.essid = WiFi.SSID(index);
++    const uint8_t* bssid = WiFi.BSSID(index);
++    if (!bssid || ap.essid.isEmpty() || ap.essid.indexOf('\r') >= 0 || ap.essid.indexOf('\n') >= 0)
++      continue;
++    memcpy(ap.bssid, bssid, sizeof(ap.bssid));
++    ap.channel = WiFi.channel(index);
++    ap.rssi = WiFi.RSSI(index);
++    ap.sec = WiFi.encryptionType(index);
++    ap.last_seen_ms = millis();
++    ap.stations = new (std::nothrow) LinkedList<uint16_t>();
++    if (!ap.stations || !marauder::memoryGuardedAdd(access_points, ap)) {
++      delete ap.stations;
++      break;
++    }
++  }
++
++  WiFi.scanDelete();
++  if (previousMode != WIFI_MODE_STA)
++    WiFi.mode(previousMode);
++}
++#endif
++
+@@ -2745 +2795 @@
+-void WiFiScan::StartScan(uint8_t scan_mode, uint16_t color) {  
++void WiFiScan::StartScan(uint8_t scan_mode, uint16_t color, bool reportWardriveSave) {
+@@ -2753 +2803 @@
+-    StopScan(scan_mode);
++    StopScan(scan_mode, reportWardriveSave);
+@@ -2787,0 +2838,9 @@
++    this->wardrive_channel_index = 0;
++    #if defined(MARAUDER_C5) && (!defined(HAS_SCREEN) || !defined(HAS_FULL_SCREEN))
++      // The headless Scout has no display path that clears the previous survey's sightings.
++      #ifdef HAS_PSRAM
++        if (mac_history != nullptr)
++      #endif
++      memset(mac_history, 0, mac_history_len * sizeof(*mac_history));
++      this->mac_history_cursor = 0;
++    #endif
+@@ -3131 +3190,6 @@
+-void WiFiScan::StopScan(uint8_t scan_mode) {
++void WiFiScan::StopScan(uint8_t scan_mode, bool reportWardriveSave) {
++  #ifdef MARAUDER_C5
++    const bool reportSave = reportWardriveSave && currentScanMode == WIFI_SCAN_WAR_DRIVE;
++  #else
++    constexpr bool reportSave = false;
++  #endif
+@@ -3245 +3309 @@
+-  if (currentScanMode == WIFI_SCAN_WAR_DRIVE)
++  if (currentScanMode == WIFI_SCAN_WAR_DRIVE && !reportSave)
+@@ -3296,0 +3361,11 @@
++  #ifdef MARAUDER_C5
++    if (reportSave) {
++      Serial.println(F("Save: phase=flush"));
++      buffer_obj.flushWardrive();
++      Serial.println(F("Save: phase=close"));
++      const bool csvSaved = buffer_obj.closeWardrive();
++      const bool poiSaved = this->closePoiFile(true);
++      Serial.println(csvSaved && poiSaved ? F("Save: phase=done") : F("Save: phase=error"));
++    }
++  #endif
++
+@@ -3309,0 +3385,5 @@
++
++  /* Upstream #1656: StopScan never cleared currentScanMode, so scanning()
++   * stayed true after stopscan. The CLI gate then ignored the next wardrive
++   * (only the echo appeared). Clear it here so stopscan really means OFF. */
++  this->currentScanMode = WIFI_SCAN_OFF;
+@@ -6333,7 +6413,10 @@
+-          // SCOUT-LITE
+-          bool ignored = settings_obj.isSsidIgnored(ssid);
+-          ssid.replace(",", "_");
+-
+-          String wardrive_line =
+-            WiFi.BSSIDstr(i) + "," +
+-            ssid + "," +
++          const bool ignored = settings_obj.isSsidIgnored(ssid);
++          String displaySsid = ssid;
++          displaySsid.replace(",", "_");
++          #ifdef MARAUDER_C5
++            displaySsid.replace('\r', ' ');
++            displaySsid.replace('\n', ' ');
++          #endif
++          const String bssid = WiFi.BSSIDstr(i);
++          const String observation =
++            "," +
+@@ -6348,0 +6432 @@
++          const String wardrive_line = bssid + "," + displaySsid + observation;
+@@ -6352,3 +6436,9 @@
+-            // SCOUT-LITE
+-            if (!ignored)
+-              buffer_obj.append(wardrive_line);
++            if (!ignored) {
++              #ifdef MARAUDER_C5
++                char csvSsid[SIGROAM_CSV_SSID_BYTES];
++                sigroam_csv_ssid(ssid.c_str(), csvSsid);
++                buffer_obj.append(bssid + "," + csvSsid + observation);
++              #else
++                buffer_obj.append(wardrive_line);
++              #endif
++            }
+@@ -6362,0 +6453 @@
++        #ifndef MARAUDER_C5
+@@ -6396,0 +6488,2 @@
++        #endif
++
+@@ -6429 +6522,3 @@
+-        #ifdef HAS_DUAL_BAND
++        #ifdef MARAUDER_C5
++          WiFi.scanNetworks(true, true, true, 80, scan_channel);
++        #elif defined(HAS_DUAL_BAND)
+@@ -6539 +6634,2 @@
+-void WiFiScan::closePoiFile() {
++bool WiFiScan::closePoiFile(bool verify) {
++  bool complete = true;
+@@ -6543,0 +6640 @@
++        complete = bool(poiFile);
+@@ -6545 +6642,5 @@
+-          poiFile.print("</gpx>\n");
++          const size_t previousSize = verify ? poiFile.size() : 0;
++          constexpr char footer[] = "</gpx>\n";
++          complete = poiFile.print(footer) == sizeof(footer) - 1;
++          if (verify)
++            poiFile.flush();
+@@ -6546,0 +6648,5 @@
++          if (verify && complete) {
++            File saved = SD.open(poiFileName, FILE_READ);
++            complete = saved && saved.size() == previousSize + sizeof(footer) - 1;
++            saved.close();
++          }
+@@ -6549 +6655 @@
+-        sd_obj.removeFile(poiFileName);
++        complete = sd_obj.removeFile(poiFileName);
+@@ -6554,0 +6661 @@
++  return complete;
+@@ -9220,0 +9328 @@
++  #ifndef MARAUDER_C5
+@@ -9270,0 +9379 @@
++  #endif
+@@ -11859,0 +11969,4 @@
++    #ifdef SIGNALMAP_SCOUT_NO_WIGLE
++      if (upload_type != WDG_UPLOAD)
++        return result;
++    #endif
+@@ -11865,0 +11979,3 @@
++      #ifdef SIGNALMAP_SCOUT_NO_WIGLE
++      if (this->sidecarExists("/" + name, "wdg")) {
++      #else
+@@ -11870,0 +11987 @@
++      #endif
+@@ -11894 +12011,5 @@
+-        Serial.println(F("WiGLE failed"));
++        #ifdef SIGNALMAP_SCOUT_NO_WIGLE
++          Serial.println(F("Upload failed"));
++        #else
++          Serial.println(F("WiGLE failed"));
++        #endif
+@@ -11900,0 +12022,4 @@
++    #ifdef SIGNALMAP_SCOUT_NO_WIGLE
++      if (upload_type != WDG_UPLOAD)
++        return false;
++    #endif
+@@ -11909,0 +12035,4 @@
++    bool wdg_already = !retry && this->sidecarExists(filePath, "wdg");
++    bool wdg_ok = wdg_already;
++
++    #ifndef SIGNALMAP_SCOUT_NO_WIGLE
+@@ -11911,2 +12039,0 @@
+-    bool wdg_already   = !retry && this->sidecarExists(filePath, "wdg");
+-
+@@ -11914 +12040,0 @@
+-    bool wdg_ok   = wdg_already;
+@@ -11930,0 +12057,2 @@
++    #endif
++
+@@ -11945,0 +12074,3 @@
++    if (upload_type == WDG_UPLOAD)
++      return wdg_ok;
++    #ifndef SIGNALMAP_SCOUT_NO_WIGLE
+@@ -11948,3 +12079 @@
+-    else if (upload_type == WDG_UPLOAD)
+-      return wdg_ok;
+-    else if (upload_type == BOTH_UPLOAD)
++    if (upload_type == BOTH_UPLOAD)
+@@ -11951,0 +12081 @@
++    #endif
+@@ -12147,0 +12278 @@
++  #ifndef SIGNALMAP_SCOUT_NO_WIGLE
+@@ -12343,0 +12475 @@
++  #endif
+diff --git a/esp32_marauder/WiFiScan.h b/esp32_marauder/WiFiScan.h
+--- a/esp32_marauder/WiFiScan.h
++++ b/esp32_marauder/WiFiScan.h
+@@ -789,0 +790 @@
++    #ifndef SIGNALMAP_SCOUT_NO_WIGLE
+@@ -790,0 +792 @@
++    #endif
+@@ -833 +835 @@
+-    void closePoiFile();
++    bool closePoiFile(bool verify = false);
+@@ -1180,0 +1183,3 @@
++    #ifdef MARAUDER_C5
++      void discoverNearbyAccessPoints();
++    #endif
+@@ -1206,2 +1211,2 @@
+-    void StartScan(uint8_t scan_mode, uint16_t color = 0);
+-    void StopScan(uint8_t scan_mode);
++    void StartScan(uint8_t scan_mode, uint16_t color = 0, bool reportWardriveSave = false);
++    void StopScan(uint8_t scan_mode, bool reportWardriveSave = false);
+diff --git a/esp32_marauder/esp32_marauder.ino b/esp32_marauder/esp32_marauder.ino
+--- a/esp32_marauder/esp32_marauder.ino
++++ b/esp32_marauder/esp32_marauder.ino
+@@ -40,0 +41 @@
++#include "SignalMapSync.h"
+@@ -349,0 +351,3 @@
++  #ifdef SIGNALMAP_SCOUT_NO_WIGLE
++  const char* type = settings_obj.getSettingType("ClientSSID");
++  #else
+@@ -350,0 +355 @@
++  #endif
+@@ -469,0 +475 @@
++  signalmapSyncTick();
+diff --git a/esp32_marauder/settings.cpp b/esp32_marauder/settings.cpp
+--- a/esp32_marauder/settings.cpp
++++ b/esp32_marauder/settings.cpp
+@@ -151,0 +152 @@
++    #ifndef SIGNALMAP_SCOUT_NO_WIGLE
+@@ -155,0 +157 @@
++    #endif
+@@ -235,0 +238,5 @@
++  #ifdef SIGNALMAP_SCOUT_NO_WIGLE
++  settings_changed |= dropSettingNamed(jsonBuffer, "wu");
++  settings_changed |= dropSettingNamed(jsonBuffer, "wt");
++  #endif
++
+@@ -305,0 +313 @@
++  #ifndef SIGNALMAP_SCOUT_NO_WIGLE
+@@ -309,0 +318 @@
++  #endif
+@@ -503,0 +513 @@
++      #ifndef SIGNALMAP_SCOUT_NO_WIGLE
+@@ -507,0 +518 @@
++      #endif
+@@ -602,0 +614,4 @@
++  #ifdef SIGNALMAP_SCOUT_NO_WIGLE
++  if (spec && name && (strcmp(name, "wu") == 0 || strcmp(name, "wt") == 0))
++    return false;
++  #endif
+@@ -662,0 +678,3 @@
++    #ifdef SIGNALMAP_SCOUT_NO_WIGLE
++    constexpr int upload_setting_index = 8;
++    #else
+@@ -675,17 +693,20 @@
+-    jsonBuffer["Settings"][10]["name"] = WDG_KEY_NAME;
+-    jsonBuffer["Settings"][10]["type"] = "String";
+-    jsonBuffer["Settings"][10]["value"] = "";
+-    jsonBuffer["Settings"][10]["range"]["min"] = "";
+-    jsonBuffer["Settings"][10]["range"]["max"] = "";
+-
+-    jsonBuffer["Settings"][11]["name"] = SAVED_WIFI_KEY_NAME;
+-    jsonBuffer["Settings"][11]["type"] = "wifi_list";
+-    jsonBuffer["Settings"][11].createNestedArray("value");
+-    jsonBuffer["Settings"][11]["range"]["min"] = 0;
+-    jsonBuffer["Settings"][11]["range"]["max"] = MAX_SAVED_WIFI_PROFILES;
+-
+-    jsonBuffer["Settings"][12]["name"] = GEOFENCES_KEY_NAME;
+-    jsonBuffer["Settings"][12]["type"] = "geofence_list";
+-    jsonBuffer["Settings"][12].createNestedArray("value");
+-    jsonBuffer["Settings"][12]["range"]["min"] = 0;
+-    jsonBuffer["Settings"][12]["range"]["max"] = MAX_GEOFENCES;
++    constexpr int upload_setting_index = 10;
++    #endif
++
++    jsonBuffer["Settings"][upload_setting_index]["name"] = WDG_KEY_NAME;
++    jsonBuffer["Settings"][upload_setting_index]["type"] = "String";
++    jsonBuffer["Settings"][upload_setting_index]["value"] = "";
++    jsonBuffer["Settings"][upload_setting_index]["range"]["min"] = "";
++    jsonBuffer["Settings"][upload_setting_index]["range"]["max"] = "";
++
++    jsonBuffer["Settings"][upload_setting_index + 1]["name"] = SAVED_WIFI_KEY_NAME;
++    jsonBuffer["Settings"][upload_setting_index + 1]["type"] = "wifi_list";
++    jsonBuffer["Settings"][upload_setting_index + 1].createNestedArray("value");
++    jsonBuffer["Settings"][upload_setting_index + 1]["range"]["min"] = 0;
++    jsonBuffer["Settings"][upload_setting_index + 1]["range"]["max"] = MAX_SAVED_WIFI_PROFILES;
++
++    jsonBuffer["Settings"][upload_setting_index + 2]["name"] = GEOFENCES_KEY_NAME;
++    jsonBuffer["Settings"][upload_setting_index + 2]["type"] = "geofence_list";
++    jsonBuffer["Settings"][upload_setting_index + 2].createNestedArray("value");
++    jsonBuffer["Settings"][upload_setting_index + 2]["range"]["min"] = 0;
++    jsonBuffer["Settings"][upload_setting_index + 2]["range"]["max"] = MAX_GEOFENCES;
+@@ -694,5 +715,5 @@
+-    jsonBuffer["Settings"][13]["name"] = WARDRIVE_SPLIT_KEY_NAME;
+-    jsonBuffer["Settings"][13]["type"] = "uint32";
+-    jsonBuffer["Settings"][13]["value"] = 1024;
+-    jsonBuffer["Settings"][13]["range"]["min"] = 0;
+-    jsonBuffer["Settings"][13]["range"]["max"] = 102400;
++    jsonBuffer["Settings"][upload_setting_index + 3]["name"] = WARDRIVE_SPLIT_KEY_NAME;
++    jsonBuffer["Settings"][upload_setting_index + 3]["type"] = "uint32";
++    jsonBuffer["Settings"][upload_setting_index + 3]["value"] = 1024;
++    jsonBuffer["Settings"][upload_setting_index + 3]["range"]["min"] = 0;
++    jsonBuffer["Settings"][upload_setting_index + 3]["range"]["max"] = 102400;
+diff --git a/esp32_marauder/settings.h b/esp32_marauder/settings.h
+--- a/esp32_marauder/settings.h
++++ b/esp32_marauder/settings.h
+@@ -61,0 +62 @@
++      #ifndef SIGNALMAP_SCOUT_NO_WIGLE
+@@ -63,0 +65 @@
++      #endif
+diff --git a/esp32_marauder/sigroam_logic.h b/esp32_marauder/sigroam_logic.h
+--- a/esp32_marauder/sigroam_logic.h
++++ b/esp32_marauder/sigroam_logic.h
+@@ -3,0 +4,24 @@
++
++constexpr unsigned SIGROAM_SSID_BYTES = 32;
++constexpr unsigned SIGROAM_CSV_SSID_BYTES = 2 * SIGROAM_SSID_BYTES + 3;
++
++inline void sigroam_csv_ssid(const char* ssid, char (&field)[SIGROAM_CSV_SSID_BYTES]) {
++  unsigned length = 0;
++  bool quoted = false;
++  while (length < SIGROAM_SSID_BYTES && ssid[length] != '\0') {
++    const char c = ssid[length++];
++    quoted = quoted || c == ',' || c == '"' || c == '\r' || c == '\n';
++  }
++
++  char* output = field;
++  if (quoted)
++    *output++ = '"';
++  for (unsigned i = 0; i < length; ++i) {
++    if (ssid[i] == '"')
++      *output++ = '"';
++    *output++ = ssid[i];
++  }
++  if (quoted)
++    *output++ = '"';
++  *output = '\0';
++}
+diff --git a/tools/test_sigroam_logic.cpp b/tools/test_sigroam_logic.cpp
+--- a/tools/test_sigroam_logic.cpp
++++ b/tools/test_sigroam_logic.cpp
+@@ -3,0 +4 @@
++#include <string.h>
+@@ -14,0 +16,14 @@
++  char csvSsid[SIGROAM_CSV_SSID_BYTES];
++  sigroam_csv_ssid("", csvSsid);
++  check(strcmp(csvSsid, "") == 0, "empty SSID");
++  sigroam_csv_ssid("Scout Survey", csvSsid);
++  check(strcmp(csvSsid, "Scout Survey") == 0, "plain SSID");
++  sigroam_csv_ssid("Scout,Survey", csvSsid);
++  check(strcmp(csvSsid, "\"Scout,Survey\"") == 0, "SSID comma");
++  sigroam_csv_ssid("\"Scout\r\nSurvey", csvSsid);
++  check(strcmp(csvSsid, "\"\"\"Scout\r\nSurvey\"") == 0, "SSID leading quote and newline");
++  char allQuotes[SIGROAM_SSID_BYTES + 1] = {};
++  memset(allQuotes, '"', SIGROAM_SSID_BYTES);
++  sigroam_csv_ssid(allQuotes, csvSsid);
++  check(strlen(csvSsid) == SIGROAM_CSV_SSID_BYTES - 1, "maximum escaped SSID length");
++

@@ -1,0 +1,11 @@
+SignalMapEndpoint.config.h
+build/
+build-*/
+*.bin
+*.elf
+*.map
+*.log
+*.csv
+*.gpx
+*.pcap
+*.pcapng
