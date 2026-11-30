@@ -1,12 +1,12 @@
 # Scout Lite firmware integration
 
-This is the Scout Lite firmware used alongside the [Wardriver Flipper app](../wardriver/). It adds passive 2.4 and 5 GHz Wi-Fi surveying, works with the upstream BLE and GPS collectors, reports save progress to the Flipper, and can upload completed surveys over Wi-Fi directly to the [map at cum.dev/map](https://cum.dev/map/) after you configure a contributor key.
+This is the Scout Lite firmware used alongside the [Wardriver Flipper app](../wardriver/). It adds passive 2.4 and 5 GHz Wi-Fi surveying, works with the upstream BLE and GPS collectors, reports save progress to the Flipper, and can upload completed surveys over Wi-Fi directly to the [map at cum.dev/map](https://cum.dev/map/). The public build includes a shared upload key.
 
 If the Scout briefly resets when the Flipper changes power sources, the Flipper app can reconnect and resume surveying. A restarted Scout opens a fresh survey file and its on-screen counts start over. Preserve both files if you want both segments. The upload worker gives the Flipper time to reconnect before using the Scout's radio.
 
 ## Install from a browser
 
-The [Scout Lite web installer](https://sixtenths.github.io/wardriver/) works with the 8 MB ESP32-C5 Scout Lite. Its public firmware records passive Wi-Fi and Bluetooth surveys with GPS and saves them to the microSD card. You can also use the installer to flash your own app image built with an upload key.
+The [Scout Lite web installer](https://sixtenths.github.io/wardriver/) works with the 8 MB ESP32-C5 Scout Lite. Its public firmware records passive Wi-Fi and Bluetooth surveys with GPS, saves them to the microSD card, and uploads with the built-in public contributor key. Choose **Use my own build** to flash an app image built with a personal key.
 
 ## Build for the Scout Lite ESP32-C5
 
@@ -46,6 +46,12 @@ c++ -std=c++17 -Wall -Wextra -Werror -Iesp32_marauder \
   tools/test_sigroam_logic.cpp -o ../scout-tests
 ../scout-tests
 ~~~
+
+## Upload from the public build
+
+1. Install **Wardriver survey firmware** with the [web installer](https://sixtenths.github.io/wardriver/).
+2. Open Wardriver on your Flipper. Go to **Upload → Set WiFi** and save a network.
+3. Start and stop a survey. When the Scout is idle and connected to Wi-Fi, it sends saved surveys to [cum.dev/map](https://cum.dev/map/) under the shared name `public-scout`. Uploads can include eligible logs already on the microSD card.
 
 ## Configure uploads to SignalMap
 

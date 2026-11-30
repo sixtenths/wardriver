@@ -9,7 +9,7 @@
   <title>Wardriver · Scout Lite installer</title>
   <link rel="stylesheet" href="./installer.css">
   <script src="./vendor/spark-md5-3.0.2.js"></script>
-  <script type="module" src="./installer.js"></script>
+  <script type="module" src="./installer.js?v=public-scout"></script>
 </head>
 <body>
   <header class="bar">
@@ -34,15 +34,15 @@
       <p id="browser-message" class="notice" hidden></p>
       <noscript><p class="notice">Enable JavaScript to use the USB installer.</p></noscript>
 
-      <fieldset id="options" disabled>
+      <fieldset id="options" data-manifest="manifest-public-upload.json" disabled>
         <legend>Firmware</legend>
         <label class="option">
           <input type="radio" name="firmware" value="public" checked>
-          <span><strong>Wardriver survey firmware</strong><small>Saves Wi-Fi and Bluetooth surveys with GPS to the Scout’s microSD card. Automatic uploads are off in this build.</small></span>
+          <span><strong>Wardriver survey firmware</strong><small>Saves surveys to the Scout’s microSD card and uploads them to cum.dev as public-scout after Wi-Fi setup.</small></span>
         </label>
         <label class="option">
           <input type="radio" name="firmware" value="local">
-          <span><strong>Use my own build</strong><small>Choose a Scout build with your contributor key to upload surveys to cum.dev over Wi-Fi. The firmware file stays on this computer.</small></span>
+          <span><strong>Use my own build</strong><small>Choose a build with your contributor key to upload under your own name. The firmware file stays on this computer.</small></span>
         </label>
         <div id="local-file" class="file" hidden>
           <label for="image">Scout app image (.bin)</label>
@@ -65,7 +65,7 @@
         </details>
       </div>
 
-      <p class="footnote">This installer leaves the microSD card and saved Wi-Fi settings alone. Configured Scouts send completed surveys directly to the <a href="https://cum.dev/map/">public map at cum.dev/map</a>. <a href="https://github.com/sixtenths/wardriver/tree/main/scout#configure-uploads-to-signalmap">Set up uploads</a>.</p>
+      <p class="footnote">On the Flipper, use <strong>Upload → Set WiFi</strong> to connect. The public build can send new surveys and eligible logs already on the card to the <a href="https://cum.dev/map/">public map at cum.dev/map</a>. <a href="https://github.com/sixtenths/wardriver/tree/main/scout#upload-from-the-public-build">Upload setup</a>.</p>
     </section>
 
     <section class="panel flipper">

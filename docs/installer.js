@@ -44,7 +44,8 @@ function addLog(value) {
 }
 
 async function readManifest() {
-  const response = await fetch("./firmware/manifest.json");
+  const manifest = options.dataset.manifest || "manifest.json";
+  const response = await fetch("./firmware/" + manifest, { cache: "no-cache" });
   if (!response.ok) throw new Error("The firmware manifest is unavailable. Reload the page and try again.");
   return response.json();
 }

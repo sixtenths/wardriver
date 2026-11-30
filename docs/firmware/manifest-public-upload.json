@@ -1,0 +1,18 @@
+{
+  "app": {
+    "file": "scout-lite-c5-survey-upload-2d3e546f985b.bin",
+    "sha256": "2d3e546f985ba3568d8a29c09108ca14e1f3c9e5940e72a44d455c000705098b"
+  },
+  "bootApp": {
+    "file": "scout-lite-c5-app0-select.bin",
+    "sha256": "f94c5d786a7a8fab06ac5d10e33bf37711a6697636dc037559ea19cc410a17f0"
+  },
+  "bootloader": {
+    "file": "scout-lite-c5-bootloader.bin",
+    "sha256": "df882b47122588d15033d05207c19cf67c305a691e99e24e4e36f2cc9e2c5fcd"
+  },
+  "partitions": {
+    "file": "scout-lite-c5-partitions.bin",
+    "sha256": "1d9cca96de0fe07ad7fc0648b9878ddecd9ce565e38b589ad20fea698ed4c80c"
+  }
+}

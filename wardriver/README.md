@@ -19,7 +19,7 @@ The app is compiled to `dist/sigroam.fap`. The public source build was verified 
 2. Power off the Flipper, seat the Scout Lite on the GPIO header, and put a FAT32 microSD card in the Scout.
 3. Turn on the Flipper. In **Settings → System → Log Device**, choose **Off** so Wardriver can use the Scout's serial connection.
 4. Open **Apps → GPIO → Wardriver → Dashboard**. Press **OK** to start or stop a survey. Use the Scout where its GPS can get a fix if you want locations in the log.
-5. To upload surveys to the [map at cum.dev/map](https://cum.dev/map/), set up the [Scout firmware](../scout/#configure-uploads-to-signalmap) with your own contributor key. In **Upload → WiFi**, set up a saved network. Once a survey is saved, the Scout uploads it directly to cum.dev when it connects to Wi-Fi. **Upload** requests another attempt and shows the map's confirmation.
+5. To upload to the [map at cum.dev/map](https://cum.dev/map/), use the [public Scout firmware](../scout/#upload-from-the-public-build) for `public-scout` attribution or build with a [personal key](../scout/#configure-uploads-to-signalmap) for your own name. In **Upload → Set WiFi**, set up a saved network. Once a survey is saved, the Scout uploads it directly to cum.dev when it connects to Wi-Fi. **Upload** requests another attempt and shows the map's confirmation.
 
 ## Host tests
 
